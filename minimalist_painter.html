@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎨 極簡畫家｜小學生歡樂桌遊助手</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Fredoka for playful rounded look -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            display: ['"Fredoka"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FFFDF7',
+            sunny: '#FFD166',
+            coral: '#FF6B6B',
+            mint: '#06D6A0',
+            sky: '#4CC9F0',
+            grape: '#9B5DE5',
+            ink: '#2B2D42',
+          },
+          boxShadow: {
+            'toy': '0 6px 0 rgba(43, 45, 66, 0.18)',
+            'toy-lg': '0 10px 0 rgba(43, 45, 66, 0.2)',
+            'toy-active': '0 2px 0 rgba(43, 45, 66, 0.2)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FFFDF7;
+      background-image:
+        radial-gradient(#FFD166 1.5px, transparent 1.5px),
+        radial-gradient(#4CC9F0 1.5px, #FFFDF7 1.5px);
+      background-size: 36px 36px;
+      background-position: 0 0, 18px 18px;
+      color: #2B2D42;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Toy-like tactile button animation */
+    .btn-toy {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-toy:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(43, 45, 66, 0.2);
+    }
+
+    /* Card flip / pop animation */
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Floating gentle bounce */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 2.8s ease-in-out infinite;
+    }
+
+    /* Timer urgent shake */
+    @keyframes shakeUrgent {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-3deg); }
+      75% { transform: rotate(3deg); }
+    }
+    .animate-shake {
+      animation: shakeUrgent 0.3s ease-in-out infinite;
+    }
+
+    /* Confetti canvas overlay */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b-4 border-ink/10 px-4 py-3">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-11 h-11 rounded-2xl bg-sunny border-2 border-ink flex items-center justify-center text-2xl shadow-toy">
+          🎨
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-ink leading-none">
+            極簡畫家
+          </h1>
+          <p class="text-xs font-bold text-ink/60 mt-0.5">筆畫越少・分數越高！</p>
+        </div>
+      </div>
+
+      <!-- Status & Controls -->
+      <div class="flex items-center gap-2">
+        <!-- Deck Counter Pill -->
+        <button
+          id="btnDeckStatus"
+          onclick="openDeckModal()"
+          title="查看題庫狀態"
+          class="btn-toy flex items-center gap-1.5 bg-sky/20 hover:bg-sky/30 border-2 border-ink rounded-full px-3 py-1.5 text-xs sm:text-sm font-black text-ink shadow-toy"
+        >
+          <span>🃏</span>
+          <span>題庫 <span id="deckRemainingText" class="text-blue-700">48</span>/48</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button
+          id="btnSoundToggle"
+          onclick="toggleSound()"
+          title="音效開關"
+          class="btn-toy w-10 h-10 rounded-full bg-sunny/40 hover:bg-sunny/60 border-2 border-ink flex items-center justify-center text-lg shadow-toy"
+        >
+          🔊
+        </button>
+
+        <!-- Rules Button -->
+        <button
+          onclick="openRulesModal()"
+          class="btn-toy flex items-center gap-1 bg-mint hover:bg-emerald-400 border-2 border-ink rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-black text-ink shadow-toy"
+        >
+          <span>📖</span>
+          <span>玩法說明</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-6">
+    <!-- ==================== SCREEN 1: SETUP ==================== -->
+    <section id="screenSetup" class="animate-pop space-y-6">
+      <!-- Hero Banner -->
+      <div class="bg-white border-4 border-ink rounded-3xl p-5 sm:p-7 shadow-toy-lg text-center relative overflow-hidden">
+        <div class="inline-block bg-sunny border-2 border-ink rounded-full px-4 py-1 text-xs sm:text-sm font-black mb-2">
+          ✨ 適合 3～6 人同樂的派對桌遊 ✨
+        </div>
+        <h2 class="text-2xl sm:text-4xl font-black text-ink mb-2">
+          準備好挑戰「極簡線條」了嗎？
+        </h2>
+        <p class="text-sm sm:text-base font-bold text-ink/70 max-w-xl mx-auto">
+          畫家們要用<span class="text-coral underline decoration-wavy">最少的筆畫</span>畫出題目，筆畫越少的人越早給猜題者猜，猜對還能拿高分！
+        </p>
+      </div>
+
+      <!-- Players Configuration -->
+      <div class="bg-white border-4 border-ink rounded-3xl p-5 sm:p-6 shadow-toy-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-lg sm:text-xl font-black flex items-center gap-2">
+            <span class="text-2xl">🧑‍🎨</span> 參賽小畫家（3～6人）
+          </h3>
+          <div class="flex items-center gap-2">
+            <button
+              id="btnRemovePlayer"
+              onclick="changePlayerCount(-1)"
+              class="btn-toy w-10 h-10 rounded-xl bg-coral/20 hover:bg-coral/40 border-2 border-ink font-black text-xl flex items-center justify-center shadow-toy disabled:opacity-40"
+            >
+              －
+            </button>
+            <span id="playerCountLabel" class="font-black text-lg px-2">4 人</span>
+            <button
+              id="btnAddPlayer"
+              onclick="changePlayerCount(1)"
+              class="btn-toy w-10 h-10 rounded-xl bg-mint/30 hover:bg-mint/50 border-2 border-ink font-black text-xl flex items-center justify-center shadow-toy disabled:opacity-40"
+            >
+              ＋
+            </button>
+          </div>
+        </div>
+
+        <!-- Player Inputs Grid -->
+        <div id="playerInputsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Game Options (Rounds & Timer) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Rounds Selector -->
+        <div class="bg-white border-4 border-ink rounded-3xl p-5 shadow-toy-lg space-y-3">
+          <h3 class="text-lg font-black flex items-center gap-2">
+            <span class="text-2xl">🔄</span> 遊戲回合數
+          </h3>
+          <p class="text-xs font-bold text-ink/60">每人輪流當「猜題者」一次為一大輪</p>
+          <div class="grid grid-cols-2 gap-2" id="roundCycleOptions">
+            <button
+              type="button"
+              onclick="selectCycles(1)"
+              data-cycles="1"
+              class="cycle-btn btn-toy border-2 border-ink rounded-2xl py-3 px-2 font-black text-sm sm:text-base bg-sunny shadow-toy"
+            >
+              1 輪（每人猜1次）
+            </button>
+            <button
+              type="button"
+              onclick="selectCycles(2)"
+              data-cycles="2"
+              class="cycle-btn btn-toy border-2 border-ink rounded-2xl py-3 px-2 font-black text-sm sm:text-base bg-gray-100 shadow-toy"
+            >
+              2 輪（每人猜2次）
+            </button>
+          </div>
+          <p id="totalRoundsHint" class="text-xs font-black text-grape text-center pt-1">
+            總共進行 4 回合
+          </p>
+        </div>
+
+        <!-- Timer Selector -->
+        <div class="bg-white border-4 border-ink rounded-3xl p-5 shadow-toy-lg space-y-3">
+          <h3 class="text-lg font-black flex items-center gap-2">
+            <span class="text-2xl">⏱️</span> 每回合畫畫秒數
+          </h3>
+          <p class="text-xs font-bold text-ink/60">時間內要完成作畫並數好筆畫數喔！</p>
+          <div class="grid grid-cols-3 gap-2" id="timerOptions">
+            <button
+              type="button"
+              onclick="selectDuration(30)"
+              data-sec="30"
+              class="timer-btn btn-toy border-2 border-ink rounded-2xl py-3 font-black text-base bg-gray-100 shadow-toy"
+            >
+              30 秒
+            </button>
+            <button
+              type="button"
+              onclick="selectDuration(45)"
+              data-sec="45"
+              class="timer-btn btn-toy border-2 border-ink rounded-2xl py-3 font-black text-base bg-sky shadow-toy"
+            >
+              45 秒
+            </button>
+            <button
+              type="button"
+              onclick="selectDuration(60)"
+              data-sec="60"
+              class="timer-btn btn-toy border-2 border-ink rounded-2xl py-3 font-black text-base bg-gray-100 shadow-toy"
+            >
+              60 秒
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Game Button -->
+      <div class="pt-2">
+        <button
+          onclick="startGame()"
+          class="btn-toy w-full bg-coral hover:bg-red-500 text-white border-4 border-ink rounded-3xl py-4 sm:py-5 text-xl sm:text-2xl font-black shadow-toy-lg flex items-center justify-center gap-3"
+        >
+          <span>🚀 開始遊戲！</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: ACTIVE GAME ROUND ==================== -->
+    <section id="screenGame" class="hidden space-y-5">
+      <!-- Top Round Progress & Mini Scoreboard Bar -->
+      <div class="bg-white border-4 border-ink rounded-3xl p-4 shadow-toy flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="bg-grape text-white border-2 border-ink rounded-xl px-3 py-1 text-sm font-black">
+              第 <span id="currentRoundNum">1</span> / <span id="totalRoundNum">4</span> 回合
+            </span>
+            <span id="phaseBadge" class="bg-sunny border-2 border-ink rounded-xl px-3 py-1 text-sm font-black">
+              階段 1：看題目
+            </span>
+          </div>
+
+          <button
+            onclick="confirmQuitToSetup()"
+            class="text-xs font-black text-ink/60 hover:text-coral underline px-2 py-1"
+          >
+            結束本局 / 回首頁
+          </button>
+        </div>
+
+        <!-- Mini Live Score Pills -->
+        <div id="miniScoreboard" class="flex flex-wrap gap-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- PHASE 1: GUESSER LOOK AWAY & PROMPT REVEAL -->
+      <div id="phasePrompt" class="animate-pop bg-white border-4 border-ink rounded-3xl p-5 sm:p-8 shadow-toy-lg text-center space-y-6">
+        <!-- Guesser Alert Box -->
+        <div class="bg-coral/15 border-4 border-dashed border-coral rounded-3xl p-4 sm:p-5">
+          <div class="text-4xl sm:text-5xl mb-2 animate-float" id="guesserAvatarBig">🦊</div>
+          <p class="text-sm sm:text-base font-black text-coral uppercase tracking-wider">本回合猜題者</p>
+          <h2 class="text-2xl sm:text-3xl font-black text-ink mt-1">
+            請 <span id="guesserNameBig" class="bg-sunny px-3 py-0.5 rounded-xl border-2 border-ink">小美</span> 閉上眼睛或轉身！
+          </h2>
+          <p class="text-xs sm:text-sm font-bold text-ink/70 mt-2">
+            🙈 絕對不可以偷看螢幕上的題目喔！其他畫家準備好偷看題目卡了嗎？
+          </p>
+        </div>
+
+        <!-- Secret Prompt Card -->
+        <div class="max-w-md mx-auto">
+          <div id="promptCardClosed" class="bg-sky/20 border-4 border-ink rounded-3xl p-6 sm:p-8 space-y-4">
+            <div class="text-5xl">🎴</div>
+            <p class="font-black text-lg text-ink">題目卡已抽好！（類別：<span id="promptCategoryHint" class="text-blue-700">動物</span>）</p>
+            <button
+              onclick="togglePromptVisibility(true)"
+              class="btn-toy w-full bg-sunny hover:bg-yellow-400 border-3 border-ink rounded-2xl py-3.5 px-6 text-lg font-black shadow-toy"
+            >
+              👀 畫家點此偷看題目
+            </button>
+          </div>
+
+          <div id="promptCardOpen" class="hidden bg-sunny border-4 border-ink rounded-3xl p-6 sm:p-8 space-y-4 shadow-toy">
+            <span id="promptCategoryTag" class="inline-block bg-white border-2 border-ink rounded-full px-3.5 py-1 text-xs font-black">
+              🐾 動物類
+            </span>
+            <div id="promptWordDisplay" class="text-4xl sm:text-5xl font-black text-ink py-3 tracking-wide">
+              長頸鹿
+            </div>
+            <p class="text-xs font-bold text-ink/75">
+              記住題目後可以蓋起來，準備開始畫畫囉！
+            </p>
+            <button
+              onclick="togglePromptVisibility(false)"
+              class="btn-toy bg-white hover:bg-gray-100 border-2 border-ink rounded-xl py-2 px-4 text-sm font-black shadow-toy"
+            >
+              🙈 蓋起題目卡
+            </button>
+          </div>
+        </div>
+
+        <!-- Proceed to Drawing Timer -->
+        <div class="pt-2">
+          <button
+            onclick="startDrawingPhase()"
+            class="btn-toy w-full sm:w-auto bg-mint hover:bg-emerald-400 border-4 border-ink rounded-3xl py-4 px-10 text-xl font-black shadow-toy-lg"
+          >
+            ✏️ 都看好了！開始計時畫畫
+          </button>
+        </div>
+      </div>
+
+      <!-- PHASE 2: COUNTDOWN TIMER -->
+      <div id="phaseDrawing" class="hidden animate-pop bg-white border-4 border-ink rounded-3xl p-5 sm:p-8 shadow-toy-lg text-center space-y-6">
+        <div class="space-y-1">
+          <span class="inline-block bg-sky/30 border-2 border-ink rounded-full px-4 py-1 text-xs sm:text-sm font-black">
+            🎨 畫家們請在紙上作畫！筆畫越少越好！
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-black text-ink pt-1">
+            倒數計時中...
+          </h2>
+          <p class="text-xs sm:text-sm font-bold text-ink/60">
+            （猜題者 <span id="drawingGuesserName" class="text-coral font-black">小美</span> 請繼續閉眼等待喔！）
+          </p>
+        </div>
+
+        <!-- Big Countdown Display -->
+        <div class="max-w-sm mx-auto bg-cream border-4 border-ink rounded-3xl p-6 shadow-toy">
+          <div id="timerDisplay" class="font-display text-6xl sm:text-7xl font-black text-ink tabular-nums">
+            45
+          </div>
+          <div class="text-sm font-black text-ink/60 mt-1">剩餘秒數</div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-6 bg-gray-200 border-3 border-ink rounded-full overflow-hidden mt-4 p-0.5">
+            <div
+              id="timerProgressBar"
+              class="h-full bg-mint rounded-full transition-all duration-300"
+              style="width: 100%"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Quick Peek Reminder (For painters who forgot the word) -->
+        <div>
+          <button
+            onmousedown="peekPromptWhileDrawing(true)"
+            onmouseup="peekPromptWhileDrawing(false)"
+            onmouseleave="peekPromptWhileDrawing(false)"
+            ontouchstart="peekPromptWhileDrawing(true)"
+            ontouchend="peekPromptWhileDrawing(false)"
+            class="btn-toy bg-sunny/60 hover:bg-sunny border-2 border-ink rounded-2xl px-4 py-2 text-xs sm:text-sm font-black shadow-toy"
+          >
+            🔍 忘記題目了？按住這裡偷看
+          </button>
+          <div id="quickPeekText" class="hidden mt-2 text-xl font-black text-coral">
+            題目：<span id="quickPeekWord"></span>
+          </div>
+        </div>
+
+        <!-- Timer Controls -->
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            id="btnPauseTimer"
+            onclick="togglePauseTimer()"
+            class="btn-toy bg-sunny hover:bg-yellow-400 border-3 border-ink rounded-2xl py-3 px-6 text-base sm:text-lg font-black shadow-toy"
+          >
+            ⏸️ 暫停計時
+          </button>
+          <button
+            onclick="finishDrawingPhase()"
+            class="btn-toy bg-coral hover:bg-red-500 text-white border-3 border-ink rounded-2xl py-3 px-6 text-base sm:text-lg font-black shadow-toy"
+          >
+            🛑 大家都畫好了！（進入數筆畫）
+          </button>
+        </div>
+      </div>
+
+      <!-- PHASE 3: STROKE COUNT INPUT -->
+      <div id="phaseStrokes" class="hidden animate-pop bg-white border-4 border-ink rounded-3xl p-5 sm:p-7 shadow-toy-lg space-y-5">
+        <div class="text-center space-y-1">
+          <span class="inline-block bg-sunny border-2 border-ink rounded-full px-4 py-1 text-xs sm:text-sm font-black">
+            ✋ 停筆！請數一數自己畫了幾筆
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-black text-ink">
+            輸入每位畫家的「筆畫數」
+          </h2>
+          <p class="text-xs sm:text-sm font-bold text-ink/70">
+            一條線、一個點或一個圓圈都算 1 筆喔！系統會自動由「最少筆畫」排到「最多筆畫」。
+          </p>
+        </div>
+
+        <!-- Stroke Input Cards for Painters Only -->
+        <div id="strokeInputList" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="pt-2">
+          <button
+            onclick="proceedToGuessingPhase()"
+            class="btn-toy w-full bg-sky hover:bg-cyan-400 border-4 border-ink rounded-3xl py-4 text-xl font-black shadow-toy-lg"
+          >
+            📊 排好順序！請猜題者張開眼睛
+          </button>
+        </div>
+      </div>
+
+      <!-- PHASE 4: ORDERED REVEAL & GUESSING -->
+      <div id="phaseGuessing" class="hidden animate-pop bg-white border-4 border-ink rounded-3xl p-5 sm:p-7 shadow-toy-lg space-y-5">
+        <div class="bg-mint/20 border-3 border-ink rounded-2xl p-4 text-center space-y-1">
+          <p class="text-sm font-black text-emerald-800">
+            👀 請猜題者 <span id="guessingGuesserName" class="underline text-lg">小美</span> 張開眼睛！
+          </p>
+          <h2 class="text-xl sm:text-2xl font-black text-ink">
+            請依照「筆畫最少 → 最多」的順序展示作品！
+          </h2>
+          <p class="text-xs sm:text-sm font-bold text-ink/75">
+            誰的作品讓猜題者成功猜出「<span id="guessingSecretWord" class="text-coral font-black">題目</span>」，就點擊該畫家的「猜對了！」按鈕：
+          </p>
+        </div>
+
+        <!-- Sorted Painters List -->
+        <div id="sortedPaintersList" class="space-y-3">
+          <!-- Populated dynamically sorted by strokes ascending -->
+        </div>
+
+        <!-- Nobody Guessed Button -->
+        <div class="pt-2 border-t-2 border-dashed border-ink/20 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <button
+            onclick="backToStrokeEdit()"
+            class="btn-toy w-full sm:w-auto bg-gray-100 hover:bg-gray-200 border-2 border-ink rounded-2xl py-2.5 px-4 text-sm font-black shadow-toy"
+          >
+            ⬅️ 修改筆畫數
+          </button>
+          <button
+            onclick="resolveRound(null)"
+            class="btn-toy w-full sm:w-auto bg-gray-700 hover:bg-gray-800 text-white border-3 border-ink rounded-2xl py-3 px-6 text-base font-black shadow-toy"
+          >
+            😅 全部都看完了，還是沒猜對（0分）
+          </button>
+        </div>
+      </div>
+
+      <!-- PHASE 5: ROUND SUMMARY -->
+      <div id="phaseRoundResult" class="hidden animate-pop bg-white border-4 border-ink rounded-3xl p-5 sm:p-8 shadow-toy-lg text-center space-y-6">
+        <div id="roundResultBanner" class="space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Score Changes List -->
+        <div id="roundScoreBreakdown" class="max-w-lg mx-auto space-y-2.5 text-left">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="pt-2">
+          <button
+            id="btnNextRound"
+            onclick="nextRound()"
+            class="btn-toy w-full sm:w-auto bg-sunny hover:bg-yellow-400 border-4 border-ink rounded-3xl py-4 px-10 text-xl font-black shadow-toy-lg"
+          >
+            ➡️ 進入下一回合
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: FINAL PODIUM ==================== -->
+    <section id="screenFinal" class="hidden animate-pop space-y-6">
+      <div class="bg-white border-4 border-ink rounded-3xl p-6 sm:p-8 shadow-toy-lg text-center space-y-5">
+        <div class="inline-block bg-sunny border-3 border-ink rounded-full px-5 py-1.5 text-sm sm:text-base font-black animate-bounce">
+          🏆 遊戲結束・榮譽頒獎台 🏆
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-black text-ink">
+          最佳極簡大畫家誕生！
+        </h2>
+
+        <!-- Podium Top 3 -->
+        <div id="podiumContainer" class="flex items-end justify-center gap-2 sm:gap-4 pt-6 pb-2 max-w-xl mx-auto">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Full Standings -->
+        <div class="max-w-lg mx-auto bg-cream border-3 border-ink rounded-2xl p-4 space-y-2 text-left">
+          <h3 class="font-black text-base text-ink/80 pb-1 border-b-2 border-ink/10">📋 完整成績單</h3>
+          <div id="finalFullList" class="space-y-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Play Again Buttons -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
+          <button
+            onclick="restartSamePlayers()"
+            class="btn-toy w-full sm:w-auto bg-mint hover:bg-emerald-400 border-4 border-ink rounded-3xl py-3.5 px-8 text-lg font-black shadow-toy-lg"
+          >
+            🔄 原班人馬再玩一局
+          </button>
+          <button
+            onclick="resetToHome()"
+            class="btn-toy w-full sm:w-auto bg-sky hover:bg-cyan-400 border-4 border-ink rounded-3xl py-3.5 px-8 text-lg font-black shadow-toy-lg"
+          >
+            🏠 重新設定玩家
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="text-center py-4 px-4 text-xs font-bold text-ink/50">
+    🎨 極簡畫家網頁版｜專為小學生設計的創意線條派對遊戲（內建 48 張精選題目卡）
+  </footer>
+
+  <!-- ==================== MODAL 1: RULES CLASSROOM ==================== -->
+  <div id="modalRules" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-ink rounded-3xl max-w-xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-7 shadow-toy-lg space-y-4 animate-pop">
+      <div class="flex items-center justify-between border-b-2 border-ink/10 pb-3">
+        <h3 class="text-xl sm:text-2xl font-black flex items-center gap-2">
+          <span>📖</span> 極簡畫家・玩法小教室
+        </h3>
+        <button
+          onclick="closeRulesModal()"
+          class="btn-toy w-9 h-9 rounded-full bg-coral text-white border-2 border-ink font-black flex items-center justify-center"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm sm:text-base font-bold text-ink/85 leading-relaxed">
+        <div class="bg-sunny/30 border-2 border-ink rounded-2xl p-3.5">
+          <p class="font-black text-ink mb-1">🎯 遊戲目標</p>
+          <p>用<span class="text-coral font-black">最少的筆畫</span>畫出題目，讓猜題者一眼就看懂你畫的是什麼！</p>
+        </div>
+
+        <div class="bg-sky/20 border-2 border-ink rounded-2xl p-3.5 space-y-1.5">
+          <p class="font-black text-ink">🕹️ 每回合 4 步驟：</p>
+          <ol class="list-decimal list-inside space-y-1 text-sm">
+            <li><span class="font-black">猜題者閉眼</span>：本回合當猜題者的人轉身閉眼，其他畫家偷看題目卡。</li>
+            <li><span class="font-black">限時作畫</span>：在紙上畫出題目，心裡默數自己畫了幾筆（一條線、一點或一個圓都算 1 筆）。</li>
+            <li><span class="font-black">筆畫少先展示</span>：輸入大家的筆畫數，從<span class="text-blue-700 font-black">筆畫最少</span>的人開始給猜題者猜！</li>
+            <li><span class="font-black">猜對得分</span>：猜題者一猜對，該回合立刻結束並計分！</li>
+          </ol>
+        </div>
+
+        <div class="bg-mint/20 border-2 border-ink rounded-2xl p-3.5 space-y-1">
+          <p class="font-black text-ink">⭐ 計分方式：</p>
+          <ul class="list-disc list-inside space-y-1 text-sm">
+            <li><span class="font-black text-emerald-800">被猜中的畫家</span>：獲得 <span class="bg-sunny px-2 py-0.5 rounded-lg border border-ink font-black">+2 分</span>（如果他是全場筆畫最少的人，額外加碼 <span class="bg-coral text-white px-2 py-0.5 rounded-lg border border-ink font-black">+1 分</span>，共 +3 分！）。</li>
+            <li><span class="font-black text-emerald-800">猜對的猜題者</span>：獲得 <span class="bg-sunny px-2 py-0.5 rounded-lg border border-ink font-black">+2 分</span>。</li>
+            <li>如果全部畫作都看完還沒猜對，大家得 0 分。</li>
+          </ul>
+        </div>
+      </div>
+
+      <button
+        onclick="closeRulesModal()"
+        class="btn-toy w-full bg-sunny border-3 border-ink rounded-2xl py-3 font-black text-lg shadow-toy"
+      >
+        👍 我學會了！
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: DECK MANAGER (48 CARDS) ==================== -->
+  <div id="modalDeck" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-ink rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-toy-lg space-y-4 animate-pop">
+      <div class="flex items-center justify-between border-b-2 border-ink/10 pb-3">
+        <h3 class="text-xl font-black flex items-center gap-2">
+          <span>🃏</span> 題目牌庫狀態（共 48 題）
+        </h3>
+        <button
+          onclick="closeDeckModal()"
+          class="btn-toy w-9 h-9 rounded-full bg-coral text-white border-2 border-ink font-black flex items-center justify-center"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="bg-cream border-3 border-ink rounded-2xl p-4 text-center space-y-2">
+        <div class="text-4xl font-black text-blue-700">
+          <span id="modalDeckRemaining">48</span> <span class="text-lg text-ink">/ 48 張</span>
+        </div>
+        <p class="text-xs sm:text-sm font-bold text-ink/70">
+          題目涵蓋「動物、美食、日常用品、交通工具、自然天氣、運動與職業」，抽過的題目不會重複出現，抽完會自動重新洗牌！
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button
+          onclick="reshuffleDeckManual()"
+          class="btn-toy flex-1 bg-sky hover:bg-cyan-400 border-3 border-ink rounded-2xl py-3 font-black text-base shadow-toy"
+        >
+          🔀 重新洗牌（恢復 48 題）
+        </button>
+        <button
+          onclick="closeDeckModal()"
+          class="btn-toy flex-1 bg-gray-100 hover:bg-gray-200 border-3 border-ink rounded-2xl py-3 font-black text-base shadow-toy"
+        >
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST / MESSAGE BOX ==================== -->
+  <div id="toastBox" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-ink text-white border-3 border-sunny rounded-2xl px-5 py-3 text-sm sm:text-base font-black shadow-toy-lg animate-pop">
+    訊息提示
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    /**
+     * 1. CURATED 48-CARD PROMPT DECK FOR ELEMENTARY SCHOOL STUDENTS
+     * Divided into 6 kid-friendly categories (8 cards each = 48 cards total).
+     */
+    const PROMPT_CARDS_48 = [
+      // 🐾 動物類 (8)
+      { word: '長頸鹿', category: '🐾 動物類' },
+      { word: '大象', category: '🐾 動物類' },
+      { word: '企鵝', category: '🐾 動物類' },
+      { word: '螃蟹', category: '🐾 動物類' },
+      { word: '蝴蝶', category: '🐾 動物類' },
+      { word: '兔子', category: '🐾 動物類' },
+      { word: '鯊魚', category: '🐾 動物類' },
+      { word: '貓頭鷹', category: '🐾 動物類' },
+
+      // 🍔 美食點心類 (8)
+      { word: '漢堡', category: '🍔 美食點心' },
+      { word: '冰淇淋', category: '🍔 美食點心' },
+      { word: '西瓜', category: '🍔 美食點心' },
+      { word: '荷包蛋', category: '🍔 美食點心' },
+      { word: '珍珠奶茶', category: '🍔 美食點心' },
+      { word: '香蕉', category: '🍔 美食點心' },
+      { word: '生日蛋糕', category: '🍔 美食點心' },
+      { word: '披薩', category: '🍔 美食點心' },
+
+      // 🎒 日常與學校用品 (8)
+      { word: '雨傘', category: '🎒 日常用品' },
+      { word: '眼鏡', category: '🎒 日常用品' },
+      { word: '剪刀', category: '🎒 日常用品' },
+      { word: '牙刷', category: '🎒 日常用品' },
+      { word: '時鐘', category: '🎒 日常用品' },
+      { word: '書包', category: '🎒 日常用品' },
+      { word: '電視機', category: '🎒 日常用品' },
+      { word: '鑰匙', category: '🎒 日常用品' },
+
+      // 🚀 交通工具類 (8)
+      { word: '腳踏車', category: '🚀 交通工具' },
+      { word: '飛機', category: '🚀 交通工具' },
+      { word: '火箭', category: '🚀 交通工具' },
+      { word: '潛水艇', category: '🚀 交通工具' },
+      { word: '火車', category: '🚀 交通工具' },
+      { word: '熱氣球', category: '🚀 交通工具' },
+      { word: '帆船', category: '🚀 交通工具' },
+      { word: '警車', category: '🚀 交通工具' },
+
+      // 🌈 自然與天氣 (8)
+      { word: '彩虹', category: '🌈 自然天氣' },
+      { word: '仙人掌', category: '🌈 自然天氣' },
+      { word: '雪人', category: '🌈 自然天氣' },
+      { word: '火山', category: '🌈 自然天氣' },
+      { word: '閃電', category: '🌈 自然天氣' },
+      { word: '太陽', category: '🌈 自然天氣' },
+      { word: '聖誕樹', category: '🌈 自然天氣' },
+      { word: '向日葵', category: '🌈 自然天氣' },
+
+      // ⚽ 人物、運動與童話 (8)
+      { word: '機器人', category: '⚽ 趣味角色' },
+      { word: '超人', category: '⚽ 趣味角色' },
+      { word: '釣魚', category: '⚽ 趣味角色' },
+      { word: '踢足球', category: '⚽ 趣味角色' },
+      { word: '皇冠', category: '⚽ 趣味角色' },
+      { word: '幽靈', category: '⚽ 趣味角色' },
+      { word: '吉他', category: '⚽ 趣味角色' },
+      { word: '禮物盒', category: '⚽ 趣味角色' },
+    ];
+
+    // Cute avatars and default names for up to 6 players
+    const PLAYER_PRESETS = [
+      { name: '小明', avatar: '🐶', color: 'bg-sunny' },
+      { name: '小美', avatar: '🦊', color: 'bg-coral/30' },
+      { name: '阿華', avatar: '🐸', color: 'bg-mint/40' },
+      { name: '小玲', avatar: '🐱', color: 'bg-sky/40' },
+      { name: '大雄', avatar: '🐼', color: 'bg-grape/30' },
+      { name: '小玉', avatar: '🐰', color: 'bg-amber-200' },
+    ];
+
+    /**
+     * 2. GLOBAL GAME STATE
+     */
+    const state = {
+      players: [], // { id, name, avatar, color, score }
+      cycles: 1, // Number of full cycles (everyone guesses once per cycle)
+      drawDuration: 45, // Seconds per drawing phase
+      deck: [], // Remaining shuffled cards
+      currentRound: 1,
+      totalRounds: 4,
+      guesserIndex: 0,
+      currentCard: null,
+      strokes: {}, // { playerId: number }
+      timerRemaining: 45,
+      timerInterval: null,
+      isTimerPaused: false,
+      soundEnabled: true,
+    };
+
+    /**
+     * 3. WEB AUDIO API SOUND SYNTHESIZER (No external audio files needed)
+     */
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.15, volume = 0.18, delay = 0) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+
+        gain.gain.setValueAtTime(volume, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + duration);
+      } catch (e) {
+        // Ignore audio errors on restricted devices
+      }
+    }
+
+    const sfx = {
+      click: () => playTone(520, 'triangle', 0.08, 0.15),
+      pop: () => {
+        playTone(440, 'sine', 0.1, 0.18, 0);
+        playTone(660, 'sine', 0.14, 0.18, 0.07);
+      },
+      tick: () => playTone(800, 'sine', 0.05, 0.08),
+      urgentTick: () => playTone(980, 'square', 0.07, 0.12),
+      timeUp: () => {
+        playTone(587.33, 'triangle', 0.2, 0.25, 0);
+        playTone(440, 'triangle', 0.35, 0.25, 0.18);
+      },
+      success: () => {
+        playTone(523.25, 'triangle', 0.14, 0.22, 0);
+        playTone(659.25, 'triangle', 0.14, 0.22, 0.12);
+        playTone(783.99, 'triangle', 0.14, 0.22, 0.24);
+        playTone(1046.5, 'triangle', 0.35, 0.25, 0.36);
+      },
+      fail: () => {
+        playTone(330, 'sawtooth', 0.2, 0.14, 0);
+        playTone(261.63, 'sawtooth', 0.35, 0.14, 0.2);
+      }
+    };
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('btnSoundToggle');
+      btn.textContent = state.soundEnabled ? '🔊' : '🔇';
+      if (state.soundEnabled) sfx.click();
+      showToast(state.soundEnabled ? '🔊 音效已開啟' : '🔇 音效已靜音');
+    }
+
+    /**
+     * 4. DECK MANAGEMENT (48 CARDS)
+     */
+    function initDeck(notify = false) {
+      state.deck = [...PROMPT_CARDS_48];
+      // Fisher-Yates shuffle
+      for (let i = state.deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.deck[i], state.deck[j]] = [state.deck[j], state.deck[i]];
+      }
+      updateDeckBadge();
+      if (notify) {
+        sfx.pop();
+        showToast('🃏 48 張題目卡已重新洗牌完成！');
+      }
+    }
+
+    function drawCard() {
+      if (state.deck.length === 0) {
+        initDeck(false);
+        showToast('🎉 48 題全部抽完囉！已自動為你重新洗牌！');
+      }
+      const card = state.deck.pop();
+      updateDeckBadge();
+      return card;
+    }
+
+    function updateDeckBadge() {
+      const rem = state.deck.length;
+      document.getElementById('deckRemainingText').textContent = rem;
+      const modalRem = document.getElementById('modalDeckRemaining');
+      if (modalRem) modalRem.textContent = rem;
+    }
+
+    function reshuffleDeckManual() {
+      initDeck(true);
+    }
+
+    /**
+     * 5. SETUP SCREEN LOGIC
+     */
+    function initSetupPlayers(count = 4) {
+      state.players = [];
+      for (let i = 0; i < count; i++) {
+        state.players.push({
+          id: 'p_' + i,
+          name: PLAYER_PRESETS[i].name,
+          avatar: PLAYER_PRESETS[i].avatar,
+          color: PLAYER_PRESETS[i].color,
+          score: 0
+        });
+      }
+      renderPlayerInputs();
+      updateRoundHint();
+    }
+
+    function changePlayerCount(delta) {
+      sfx.click();
+      const newCount = state.players.length + delta;
+      if (newCount < 3 || newCount > 6) return;
+
+      if (delta > 0) {
+        const idx = state.players.length;
+        state.players.push({
+          id: 'p_' + idx,
+          name: PLAYER_PRESETS[idx].name,
+          avatar: PLAYER_PRESETS[idx].avatar,
+          color: PLAYER_PRESETS[idx].color,
+          score: 0
+        });
+      } else {
+        state.players.pop();
+      }
+      renderPlayerInputs();
+      updateRoundHint();
+    }
+
+    function renderPlayerInputs() {
+      const container = document.getElementById('playerInputsContainer');
+      container.innerHTML = '';
+
+      state.players.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = `flex items-center gap-2.5 ${p.color} border-3 border-ink rounded-2xl p-2.5 shadow-toy`;
+        div.innerHTML = `
+          <button
+            type="button"
+            onclick="cyclePlayerAvatar(${idx})"
+            title="點擊換頭像"
+            class="w-11 h-11 rounded-xl bg-white border-2 border-ink text-2xl flex items-center justify-center shrink-0 hover:scale-105 transition"
+          >
+            ${p.avatar}
+          </button>
+          <div class="flex-1">
+            <label class="block text-[11px] font-black text-ink/60">畫家 ${idx + 1}（點頭像可更換）</label>
+            <input
+              type="text"
+              maxlength="8"
+              value="${escapeHtml(p.name)}"
+              oninput="updatePlayerName(${idx}, this.value)"
+              placeholder="輸入名字"
+              class="w-full bg-white border-2 border-ink rounded-xl px-3 py-1 text-base font-black text-ink focus:outline-none focus:ring-2 focus:ring-ink"
+            />
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      document.getElementById('playerCountLabel').textContent = `${state.players.length} 人`;
+      document.getElementById('btnRemovePlayer').disabled = state.players.length <= 3;
+      document.getElementById('btnAddPlayer').disabled = state.players.length >= 6;
+    }
+
+    const EXTRA_AVATARS = ['🐶', '🦊', '🐸', '🐱', '🐼', '🐰', '🦁', '🐨', '🐯', '🐧', '🐙', '🦄'];
+    function cyclePlayerAvatar(idx) {
+      sfx.click();
+      const current = state.players[idx].avatar;
+      const nextIdx = (EXTRA_AVATARS.indexOf(current) + 1) % EXTRA_AVATARS.length;
+      state.players[idx].avatar = EXTRA_AVATARS[nextIdx];
+      renderPlayerInputs();
+    }
+
+    function updatePlayerName(idx, val) {
+      state.players[idx].name = val.trim() || PLAYER_PRESETS[idx].name;
+    }
+
+    function selectCycles(cycles) {
+      sfx.click();
+      state.cycles = cycles;
+      document.querySelectorAll('.cycle-btn').forEach(btn => {
+        const isSelected = Number(btn.dataset.cycles) === cycles;
+        btn.classList.toggle('bg-sunny', isSelected);
+        btn.classList.toggle('bg-gray-100', !isSelected);
+      });
+      updateRoundHint();
+    }
+
+    function selectDuration(sec) {
+      sfx.click();
+      state.drawDuration = sec;
+      document.querySelectorAll('.timer-btn').forEach(btn => {
+        const isSelected = Number(btn.dataset.sec) === sec;
+        btn.classList.toggle('bg-sky', isSelected);
+        btn.classList.toggle('bg-gray-100', !isSelected);
+      });
+    }
+
+    function updateRoundHint() {
+      const total = state.players.length * state.cycles;
+      document.getElementById('totalRoundsHint').textContent = `總共進行 ${total} 回合（每人輪流猜 ${state.cycles} 次）`;
+    }
+
+    /**
+     * 6. GAME FLOW CONTROLLERS
+     */
+    function startGame() {
+      // Ensure valid names
+      state.players.forEach((p, i) => {
+        if (!p.name || !p.name.trim()) p.name = PLAYER_PRESETS[i].name;
+        p.score = 0;
+      });
+
+      state.totalRounds = state.players.length * state.cycles;
+      state.currentRound = 1;
+      state.guesserIndex = 0;
+
+      if (state.deck.length === 0) initDeck(false);
+
+      sfx.pop();
+      switchScreen('screenGame');
+      setupRound();
+    }
+
+    function setupRound() {
+      clearInterval(state.timerInterval);
+      state.currentCard = drawCard();
+      state.strokes = {};
+
+      const guesser = state.players[state.guesserIndex];
+
+      // Update Top Bar
+      document.getElementById('currentRoundNum').textContent = state.currentRound;
+      document.getElementById('totalRoundNum').textContent = state.totalRounds;
+      renderMiniScoreboard();
+
+      // Setup Phase 1: Prompt Reveal
+      document.getElementById('guesserAvatarBig').textContent = guesser.avatar;
+      document.getElementById('guesserNameBig').textContent = guesser.name;
+      document.getElementById('promptCategoryHint').textContent = state.currentCard.category;
+      document.getElementById('promptCategoryTag').textContent = state.currentCard.category;
+      document.getElementById('promptWordDisplay').textContent = state.currentCard.word;
+
+      togglePromptVisibility(false);
+      showGamePhase('phasePrompt', '階段 1：看題目');
+    }
+
+    function togglePromptVisibility(show) {
+      sfx.click();
+      document.getElementById('promptCardClosed').classList.toggle('hidden', show);
+      document.getElementById('promptCardOpen').classList.toggle('hidden', !show);
+    }
+
+    function startDrawingPhase() {
+      sfx.pop();
+      const guesser = state.players[state.guesserIndex];
+      document.getElementById('drawingGuesserName').textContent = guesser.name;
+      document.getElementById('quickPeekWord').textContent = state.currentCard.word;
+      document.getElementById('quickPeekText').classList.add('hidden');
+
+      state.timerRemaining = state.drawDuration;
+      state.isTimerPaused = false;
+      document.getElementById('btnPauseTimer').textContent = '⏸️ 暫停計時';
+
+      updateTimerUI();
+      showGamePhase('phaseDrawing', '階段 2：限時作畫');
+
+      clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        if (state.isTimerPaused) return;
+        state.timerRemaining--;
+        updateTimerUI();
+
+        if (state.timerRemaining <= 5 && state.timerRemaining > 0) {
+          sfx.urgentTick();
+        } else if (state.timerRemaining > 5) {
+          sfx.tick();
+        }
+
+        if (state.timerRemaining <= 0) {
+          clearInterval(state.timerInterval);
+          sfx.timeUp();
+          showToast('⏰ 時間到！請大家停筆！');
+          setTimeout(() => finishDrawingPhase(), 700);
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const display = document.getElementById('timerDisplay');
+      const bar = document.getElementById('timerProgressBar');
+      display.textContent = Math.max(0, state.timerRemaining);
+
+      const pct = Math.max(0, (state.timerRemaining / state.drawDuration) * 100);
+      bar.style.width = pct + '%';
+
+      if (state.timerRemaining <= 5) {
+        display.classList.add('text-coral', 'animate-shake');
+        bar.classList.remove('bg-mint', 'bg-sunny');
+        bar.classList.add('bg-coral');
+      } else if (state.timerRemaining <= 15) {
+        display.classList.remove('text-coral', 'animate-shake');
+        bar.classList.remove('bg-mint', 'bg-coral');
+        bar.classList.add('bg-sunny');
+      } else {
+        display.classList.remove('text-coral', 'animate-shake');
+        bar.classList.remove('bg-sunny', 'bg-coral');
+        bar.classList.add('bg-mint');
+      }
+    }
+
+    function togglePauseTimer() {
+      sfx.click();
+      state.isTimerPaused = !state.isTimerPaused;
+      document.getElementById('btnPauseTimer').textContent = state.isTimerPaused ? '▶️ 繼續計時' : '⏸️ 暫停計時';
+    }
+
+    function peekPromptWhileDrawing(show) {
+      document.getElementById('quickPeekText').classList.toggle('hidden', !show);
+    }
+
+    function finishDrawingPhase() {
+      clearInterval(state.timerInterval);
+      sfx.pop();
+
+      const container = document.getElementById('strokeInputList');
+      container.innerHTML = '';
+
+      state.players.forEach((p, idx) => {
+        if (idx === state.guesserIndex) return; // Guesser does not draw
+        if (state.strokes[p.id] === undefined) state.strokes[p.id] = 3;
+
+        const card = document.createElement('div');
+        card.className = `${p.color} border-3 border-ink rounded-2xl p-4 shadow-toy flex items-center justify-between gap-3`;
+        card.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="text-3xl">${p.avatar}</span>
+            <div>
+              <div class="font-black text-lg text-ink">${escapeHtml(p.name)}</div>
+              <div class="text-xs font-bold text-ink/60">畫家</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 bg-white border-2 border-ink rounded-2xl p-1.5">
+            <button
+              type="button"
+              onclick="adjustStroke('${p.id}', -1)"
+              class="btn-toy w-9 h-9 rounded-xl bg-coral/20 hover:bg-coral/40 border-2 border-ink font-black text-lg flex items-center justify-center"
+            >
+              －
+            </button>
+            <div class="w-14 text-center">
+              <span id="strokeVal_${p.id}" class="font-display text-2xl font-black text-ink">${state.strokes[p.id]}</span>
+              <span class="block text-[10px] font-black text-ink/50 -mt-1">筆</span>
+            </div>
+            <button
+              type="button"
+              onclick="adjustStroke('${p.id}', 1)"
+              class="btn-toy w-9 h-9 rounded-xl bg-mint/30 hover:bg-mint/50 border-2 border-ink font-black text-lg flex items-center justify-center"
+            >
+              ＋
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      showGamePhase('phaseStrokes', '階段 3：登記筆畫數');
+    }
+
+    function adjustStroke(playerId, delta) {
+      sfx.click();
+      const current = state.strokes[playerId] || 1;
+      const next = Math.max(1, Math.min(99, current + delta));
+      state.strokes[playerId] = next;
+      const el = document.getElementById(`strokeVal_${playerId}`);
+      if (el) el.textContent = next;
+    }
+
+    function proceedToGuessingPhase() {
+      sfx.pop();
+      const guesser = state.players[state.guesserIndex];
+      document.getElementById('guessingGuesserName').textContent = guesser.name;
+      document.getElementById('guessingSecretWord').textContent = state.currentCard.word;
+
+      // Get all painters and sort ascending by stroke count
+      const painters = state.players
+        .filter((_, idx) => idx !== state.guesserIndex)
+        .map(p => ({ ...p, strokeCount: state.strokes[p.id] || 1 }))
+        .sort((a, b) => a.strokeCount - b.strokeCount);
+
+      const minStrokes = painters[0].strokeCount;
+      const listEl = document.getElementById('sortedPaintersList');
+      listEl.innerHTML = '';
+
+      painters.forEach((p, orderIdx) => {
+        const isMinimalistLeader = p.strokeCount === minStrokes;
+        const row = document.createElement('div');
+        row.className = `flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isMinimalistLeader ? 'bg-sunny/35 border-3 border-ink' : 'bg-cream border-3 border-ink'} rounded-2xl p-4 shadow-toy`;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-ink text-white font-display font-black text-lg flex items-center justify-center shrink-0">
+              ${orderIdx + 1}
+            </div>
+            <span class="text-3xl">${p.avatar}</span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-black text-lg sm:text-xl text-ink">${escapeHtml(p.name)}</span>
+                ${isMinimalistLeader ? '<span class="bg-coral text-white text-xs font-black px-2.5 py-0.5 rounded-full border border-ink">👑 最少筆畫（猜對 +3分）</span>' : '<span class="bg-white text-ink text-xs font-black px-2.5 py-0.5 rounded-full border border-ink">猜對 +2分</span>'}
+              </div>
+              <p class="text-sm font-black text-blue-700 mt-0.5">
+                使用了 <span class="text-lg underline">${p.strokeCount}</span> 筆
+              </p>
+            </div>
+          </div>
+
+          <button
+            onclick="resolveRound('${p.id}')"
+            class="btn-toy bg-mint hover:bg-emerald-400 border-3 border-ink rounded-2xl py-2.5 px-5 text-base font-black shadow-toy shrink-0"
+          >
+            🎉 猜對了！
+          </button>
+        `;
+        listEl.appendChild(row);
+      });
+
+      showGamePhase('phaseGuessing', '階段 4：依序猜題');
+    }
+
+    function backToStrokeEdit() {
+      sfx.click();
+      showGamePhase('phaseStrokes', '階段 3：登記筆畫數');
+    }
+
+    /**
+     * 7. SCORING CALCULATION & ROUND RESOLUTION
+     */
+    function resolveRound(winningPainterId) {
+      const guesser = state.players[state.guesserIndex];
+      const painters = state.players
+        .filter((_, idx) => idx !== state.guesserIndex)
+        .map(p => ({ ...p, strokeCount: state.strokes[p.id] || 1 }));
+
+      const minStrokes = Math.min(...painters.map(p => p.strokeCount));
+      const bannerEl = document.getElementById('roundResultBanner');
+      const breakdownEl = document.getElementById('roundScoreBreakdown');
+      breakdownEl.innerHTML = '';
+
+      if (winningPainterId) {
+        sfx.success();
+        const winner = state.players.find(p => p.id === winningPainterId);
+        const winnerStrokes = state.strokes[winningPainterId] || 1;
+        const gotBonus = winnerStrokes === minStrokes;
+        const painterPoints = gotBonus ? 3 : 2;
+        const guesserPoints = 2;
+
+        winner.score += painterPoints;
+        guesser.score += guesserPoints;
+
+        bannerEl.innerHTML = `
+          <div class="text-5xl mb-1">🎊</div>
+          <h2 class="text-2xl sm:text-3xl font-black text-ink">
+            太厲害了！成功猜出「<span class="text-coral">${state.currentCard.word}</span>」！
+          </h2>
+          <p class="text-sm font-bold text-ink/70">
+            ${escapeHtml(guesser.name)} 看懂了 ${escapeHtml(winner.name)} 只用 ${winnerStrokes} 筆畫出的靈魂畫作！
+          </p>
+        `;
+
+        // Breakdown cards
+        breakdownEl.innerHTML = `
+          <div class="flex items-center justify-between bg-sunny/40 border-3 border-ink rounded-2xl p-3.5">
+            <div class="flex items-center gap-2.5">
+              <span class="text-3xl">${winner.avatar}</span>
+              <div>
+                <div class="font-black text-base text-ink">${escapeHtml(winner.name)}（獲勝畫家）</div>
+                <div class="text-xs font-bold text-ink/70">${gotBonus ? '基本 2 分 + 最少筆畫獎勵 1 分' : '作品被猜中基本分'}</div>
+              </div>
+            </div>
+            <div class="font-display text-2xl font-black text-emerald-700">+${painterPoints} 分</div>
+          </div>
+
+          <div class="flex items-center justify-between bg-sky/30 border-3 border-ink rounded-2xl p-3.5">
+            <div class="flex items-center gap-2.5">
+              <span class="text-3xl">${guesser.avatar}</span>
+              <div>
+                <div class="font-black text-base text-ink">${escapeHtml(guesser.name)}（猜題者）</div>
+                <div class="text-xs font-bold text-ink/70">成功猜出正確答案</div>
+              </div>
+            </div>
+            <div class="font-display text-2xl font-black text-emerald-700">+${guesserPoints} 分</div>
+          </div>
+        `;
+      } else {
+        sfx.fail();
+        bannerEl.innerHTML = `
+          <div class="text-5xl mb-1">😅</div>
+          <h2 class="text-2xl sm:text-3xl font-black text-ink">
+            好可惜！這題「<span class="text-coral">${state.currentCard.word}</span>」沒人猜對
+          </h2>
+          <p class="text-sm font-bold text-ink/70">
+            沒關係，下一回合再多加幾筆提示吧！本回合大家得 0 分。
+          </p>
+        `;
+      }
+
+      renderMiniScoreboard();
+
+      const btnNext = document.getElementById('btnNextRound');
+      if (state.currentRound >= state.totalRounds) {
+        btnNext.textContent = '🏆 查看最終總成績與頒獎台！';
+      } else {
+        btnNext.textContent = `➡️ 進入第 ${state.currentRound + 1} 回合`;
+      }
+
+      showGamePhase('phaseRoundResult', '回合結算');
+    }
+
+    function nextRound() {
+      if (state.currentRound >= state.totalRounds) {
+        showFinalPodium();
+        return;
+      }
+      sfx.pop();
+      state.currentRound++;
+      state.guesserIndex = (state.guesserIndex + 1) % state.players.length;
+      setupRound();
+    }
+
+    /**
+     * 8. FINAL PODIUM & CELEBRATION
+     */
+    function showFinalPodium() {
+      sfx.success();
+      launchConfetti();
+      switchScreen('screenFinal');
+
+      const sorted = [...state.players].sort((a, b) => b.score - a.score);
+      const podiumEl = document.getElementById('podiumContainer');
+      const fullListEl = document.getElementById('finalFullList');
+      podiumEl.innerHTML = '';
+      fullListEl.innerHTML = '';
+
+      // Arrange top 3 in visual podium order: [2nd, 1st, 3rd]
+      const podiumOrder = [];
+      if (sorted[1]) podiumOrder.push({ player: sorted[1], rank: 2, height: 'h-28 sm:h-32', bg: 'bg-sky/40', medal: '🥈' });
+      if (sorted[0]) podiumOrder.push({ player: sorted[0], rank: 1, height: 'h-36 sm:h-44', bg: 'bg-sunny', medal: '👑' });
+      if (sorted[2]) podiumOrder.push({ player: sorted[2], rank: 3, height: 'h-24 sm:h-28', bg: 'bg-coral/30', medal: '🥉' });
+
+      podiumOrder.forEach(item => {
+        const col = document.createElement('div');
+        col.className = 'flex-1 flex flex-col items-center';
+        col.innerHTML = `
+          <div class="text-3xl sm:text-4xl mb-1 ${item.rank === 1 ? 'animate-bounce' : ''}">${item.player.avatar}</div>
+          <div class="font-black text-sm sm:text-base text-ink truncate max-w-[95px] sm:max-w-[120px] mb-1">
+            ${escapeHtml(item.player.name)}
+          </div>
+          <div class="w-full ${item.height} ${item.bg} border-4 border-ink rounded-t-2xl shadow-toy flex flex-col items-center justify-center p-2">
+            <span class="text-2xl sm:text-3xl">${item.medal}</span>
+            <span class="font-display text-xl sm:text-2xl font-black text-ink mt-1">${item.player.score} 分</span>
+          </div>
+        `;
+        podiumEl.appendChild(col);
+      });
+
+      sorted.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-white border-2 border-ink rounded-xl px-3.5 py-2';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-ink text-white text-xs font-black flex items-center justify-center">${idx + 1}</span>
+            <span class="text-xl">${p.avatar}</span>
+            <span class="font-black text-base text-ink">${escapeHtml(p.name)}</span>
+          </div>
+          <span class="font-display font-black text-lg text-blue-700">${p.score} 分</span>
+        `;
+        fullListEl.appendChild(row);
+      });
+    }
+
+    function restartSamePlayers() {
+      stopConfetti();
+      startGame();
+    }
+
+    function resetToHome() {
+      stopConfetti();
+      clearInterval(state.timerInterval);
+      sfx.click();
+      switchScreen('screenSetup');
+    }
+
+    function confirmQuitToSetup() {
+      clearInterval(state.timerInterval);
+      sfx.click();
+      switchScreen('screenSetup');
+    }
+
+    /**
+     * 9. UI HELPERS & MODALS
+     */
+    function switchScreen(screenId) {
+      ['screenSetup', 'screenGame', 'screenFinal'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showGamePhase(phaseId, badgeLabel) {
+      ['phasePrompt', 'phaseDrawing', 'phaseStrokes', 'phaseGuessing', 'phaseRoundResult'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== phaseId);
+      });
+      document.getElementById('phaseBadge').textContent = badgeLabel;
+    }
+
+    function renderMiniScoreboard() {
+      const container = document.getElementById('miniScoreboard');
+      container.innerHTML = '';
+      state.players.forEach((p, idx) => {
+        const isGuesser = idx === state.guesserIndex;
+        const pill = document.createElement('div');
+        pill.className = `flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-ink text-xs sm:text-sm font-black ${isGuesser ? 'bg-coral text-white' : 'bg-cream text-ink'}`;
+        pill.innerHTML = `
+          <span>${p.avatar}</span>
+          <span>${escapeHtml(p.name)}</span>
+          <span class="bg-white text-ink px-1.5 py-0.2 rounded-full border border-ink">${p.score}分</span>
+          ${isGuesser ? '<span class="text-[10px] underline">猜題中</span>' : ''}
+        `;
+        container.appendChild(pill);
+      });
+    }
+
+    function openRulesModal() {
+      sfx.click();
+      document.getElementById('modalRules').classList.remove('hidden');
+    }
+    function closeRulesModal() {
+      sfx.click();
+      document.getElementById('modalRules').classList.add('hidden');
+    }
+
+    function openDeckModal() {
+      sfx.click();
+      updateDeckBadge();
+      document.getElementById('modalDeck').classList.remove('hidden');
+    }
+    function closeDeckModal() {
+      sfx.click();
+      document.getElementById('modalDeck').classList.add('hidden');
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * 10. CELEBRATION CONFETTI ANIMATION
+     */
+    let confettiAnimId = null;
+    function launchConfetti() {
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#FFD166', '#FF6B6B', '#06D6A0', '#4CC9F0', '#9B5DE5'];
+      const pieces = Array.from({ length: 90 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 10 + 6,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 3 + 2,
+        vx: (Math.random() - 0.5) * 2,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.15
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.y += p.vy;
+          p.x += p.vx;
+          p.angle += p.spin;
+          if (p.y > canvas.height) {
+            p.y = -10;
+            p.x = Math.random() * canvas.width;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        confettiAnimId = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    function stopConfetti() {
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      initDeck(false);
+      initSetupPlayers(4);
+    });
+  </script>
+</body>
+</html>
